@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { buildAiDescribePrompt } from "../src/core/ai";
 import { openDatabase, syncClipFts } from "../src/core/db";
 import { listCategories, updateClip } from "../src/core/repository";
 import {
@@ -279,5 +280,23 @@ describe("HTTP API smoke tests", () => {
     expect(callText).toContain("total_clips");
 
     db.close();
+  });
+
+  test("buildAiDescribePrompt includes existing clip metadata as reference context", () => {
+    const prompt = buildAiDescribePrompt(["Lifestyle", "Desk & Tech"], {
+      title: "Ari's Bookshelf Pan",
+      description: "Slow tilt down showing fantasy hardcovers",
+      tags: ["bookshelf", "booktube"],
+      category: "Lifestyle",
+      fileName: "IMG_1234.MOV",
+      folderPath: "/media/books",
+    });
+
+    expect(prompt).toContain("Current title: Ari's Bookshelf Pan");
+    expect(prompt).toContain("Current description/notes: Slow tilt down showing fantasy hardcovers");
+    expect(prompt).toContain("Existing tags: bookshelf, booktube");
+    expect(prompt).toContain("Current category: Lifestyle");
+    expect(prompt).toContain("Filename: IMG_1234.MOV");
+    expect(prompt).toContain("Folder: /media/books");
   });
 });

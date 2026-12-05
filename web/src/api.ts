@@ -100,15 +100,25 @@ export function bulkUpdateClips(
   });
 }
 
+export interface AiDescribeContext {
+  title?: string;
+  description?: string;
+  tags?: string[];
+  category?: string | null;
+  shotType?: string | null;
+  mood?: string | null;
+}
+
 export function aiDescribeClip(
   id: string,
-  apply = false
+  apply = false,
+  context?: AiDescribeContext
 ): Promise<{ draft: AiDescribeResult; clip?: Clip }> {
   return request<{ draft: AiDescribeResult; clip?: Clip }>(
     `/api/clips/${encodeURIComponent(id)}/ai-describe`,
     {
       method: "POST",
-      body: JSON.stringify({ apply }),
+      body: JSON.stringify(context ? { apply, context } : { apply }),
     }
   );
 }

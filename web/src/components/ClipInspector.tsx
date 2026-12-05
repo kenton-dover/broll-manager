@@ -225,7 +225,18 @@ export function ClipInspector({
     if (!aiConfigured || aiLoading) return;
     setAiLoading(true);
     try {
-      const { draft } = await aiDescribeClip(clip.id, false);
+      const selectedCategory =
+        categoryId !== null
+          ? categories.find((c) => c.id === categoryId)?.name ?? null
+          : null;
+      const { draft } = await aiDescribeClip(clip.id, false, {
+        title,
+        description,
+        tags,
+        category: selectedCategory,
+        shotType: shotType || null,
+        mood: mood || null,
+      });
       if (draft.title) setTitle(draft.title);
       if (draft.description) setDescription(draft.description);
       if (draft.shot_type) setShotType(draft.shot_type);

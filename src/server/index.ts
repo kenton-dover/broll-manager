@@ -7,7 +7,7 @@ import { cors } from "hono/cors";
 import { serveStatic } from "hono/bun";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createMcpServer } from "../mcp/server";
-import { describeClipWithAi, isAiConfigured } from "../core/ai";
+import { describeClipWithAi, isAiConfigured, type AiClipContext } from "../core/ai";
 import { getDefaultDbPath, getProxiesDir, getThumbsDir, openDatabase, PROJECT_ROOT } from "../core/db";
 import { ensureBrowserPlayableFile } from "../core/media";
 import {
@@ -253,19 +253,32 @@ export function createApp(dbPath?: string) {
     }
 
     let apply = false;
+    let clientContext: AiClipContext | undefined;
     try {
-      const body = (await c.req.json()) as { apply?: boolean };
+      const body = (await c.req.json()) as { apply?: boolean; context?: AiClipContext };
       apply = Boolean(body?.apply);
+      clientContext = body?.context;
     } catch {
       // Optional body
     }
 
     try {
       const categories = listCategories(db);
+      const context: AiClipContext = {
+        fileName: clip.file_name,
+        folderPath: dirname(clip.file_path),
+        title: clientContext?.title ?? clip.title,
+        description: clientContext?.description ?? clip.description,
+        tags: clientContext?.tags ?? clip.tags,
+        category: clientContext?.category !== undefined ? clientContext.category : clip.category_name,
+        shotType: clientContext?.shotType !== undefined ? clientContext.shotType : clip.shot_type,
+        mood: clientContext?.mood !== undefined ? clientContext.mood : clip.mood,
+      };
       const draft = await describeClipWithAi(
         sourceForAi,
         clip.duration_sec,
-        categories.map((cat) => cat.name)
+        categories.map((cat) => cat.name),
+        context
       );
 
       if (apply) {

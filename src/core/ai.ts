@@ -11,10 +11,65 @@ export function getAiModel(): string {
   return process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
 }
 
+export interface AiClipContext {
+  fileName?: string;
+  folderPath?: string;
+  title?: string;
+  description?: string;
+  tags?: string[];
+  category?: string | null;
+  shotType?: string | null;
+  mood?: string | null;
+}
+
+export function buildAiDescribePrompt(
+  existingCategories: string[],
+  context?: AiClipContext
+): string {
+  const categoriesList =
+    existingCategories.length > 0
+      ? `Existing categories: ${existingCategories.join(", ")}. Pick one of these if it fits well, otherwise return null.`
+      : "No categories exist yet; return null for suggested_category.";
+
+  const lines = [
+    "You are a video editor cataloging YouTube b-roll footage.",
+    "Analyze these chronological keyframes extracted from a single b-roll video clip.",
+    "Return a concise, accurate JSON description that makes this clip easy to search for when editing future YouTube videos.",
+    "Include what is visually happening, subjects/objects, action, lighting/setting, and camera framing.",
+    categoriesList,
+  ];
+
+  if (context) {
+    const contextLines: string[] = [];
+    if (context.title?.trim()) contextLines.push(`- Current title: ${context.title.trim()}`);
+    if (context.description?.trim()) contextLines.push(`- Current description/notes: ${context.description.trim()}`);
+    if (context.tags && context.tags.length > 0) {
+      contextLines.push(`- Existing tags: ${context.tags.join(", ")}`);
+    }
+    if (context.category?.trim()) contextLines.push(`- Current category: ${context.category.trim()}`);
+    if (context.shotType?.trim()) contextLines.push(`- Current shot type: ${context.shotType.trim()}`);
+    if (context.mood?.trim()) contextLines.push(`- Current mood: ${context.mood.trim()}`);
+    if (context.fileName?.trim()) contextLines.push(`- Filename: ${context.fileName.trim()}`);
+    if (context.folderPath?.trim()) contextLines.push(`- Folder: ${context.folderPath.trim()}`);
+
+    if (contextLines.length > 0) {
+      lines.push(
+        "",
+        "Reference metadata already set in B-Roll Manager:",
+        ...contextLines,
+        "Use this metadata as helpful context (e.g., specific names, products, locations, or topics that may not be obvious from frames alone), while grounding your description in what is visually shown in the keyframes. Refine and expand on accurate user-provided details rather than discarding them."
+      );
+    }
+  }
+
+  return lines.join("\n");
+}
+
 export async function describeClipWithAi(
   filePath: string,
   durationSec: number | null,
-  existingCategories: string[]
+  existingCategories: string[],
+  context?: AiClipContext
 ): Promise<AiDescribeResult> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -29,18 +84,7 @@ export async function describeClipWithAi(
   }
 
   const ai = new GoogleGenAI({ apiKey });
-  const categoriesList =
-    existingCategories.length > 0
-      ? `Existing categories: ${existingCategories.join(", ")}. Pick one of these if it fits well, otherwise return null.`
-      : "No categories exist yet; return null for suggested_category.";
-
-  const prompt = [
-    "You are a video editor cataloging YouTube b-roll footage.",
-    "Analyze these chronological keyframes extracted from a single b-roll video clip.",
-    "Return a concise, accurate JSON description that makes this clip easy to search for when editing future YouTube videos.",
-    "Include what is visually happening, subjects/objects, action, lighting/setting, and camera framing.",
-    categoriesList,
-  ].join("\n");
+  const prompt = buildAiDescribePrompt(existingCategories, context);
 
   const response = await ai.models.generateContent({
     model: getAiModel(),
