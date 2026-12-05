@@ -1,0 +1,49 @@
+# Standalone Compose file for Portainer (or single-file Docker Compose)
+# with a network Samba (SMB/CIFS) share mounted read-only at /media.
+#
+# In Portainer -> Stacks -> Add stack -> Repository:
+#   Repository URL:       https://github.com/kenton-dover/broll-manager
+#   Repository reference: refs/heads/main
+#   Compose path:         docker-compose.portainer-smb.yml
+
+services:
+  broll-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: broll-manager:local
+    container_name: broll-manager
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3847}:3847"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3847
+      BROLL_DB_PATH: /app/data/broll.db
+      MEDIA_ROOT: /media
+      AUTO_WATCH_PATHS: ${AUTO_WATCH_PATHS:-/media}
+      HOST_PATH_PREFIX: ${HOST_PATH_PREFIX:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+    volumes:
+      # SQLite DB, thumbnails, and playback proxies stay on fast local storage (never on SMB)
+      # Defaults to a Docker named volume (broll-data), or set DATA_LOCAL_PATH to an absolute host path
+      - ${DATA_LOCAL_PATH:-broll-data}:/app/data
+      # Network Samba (SMB/CIFS) share mounted read-only at /media
+      - broll-smb:/media:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3847/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  broll-data:
+  broll-smb:
+    driver: local
+    driver_opts:
+      type: cifs
+      o: "username=${SMB_USER:-guest},password=${SMB_PASS:-},vers=${SMB_VERSION:-3.0},ro,iocharset=utf8,noserverino"
+      device: "//${SMB_HOST}/${SMB_SHARE}"
