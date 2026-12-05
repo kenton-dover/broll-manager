@@ -1,3 +1,4 @@
+import type { Database } from "bun:sqlite";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -62,8 +63,8 @@ function registerTool<TArgs>(
   });
 }
 
-export function createMcpServer() {
-  const db = openDatabase();
+export function createMcpServer(existingDb?: Database) {
+  const db = existingDb ?? openDatabase();
 
   const server = new McpServer({
     name: "broll-manager",

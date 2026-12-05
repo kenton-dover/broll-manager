@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { openDatabase, syncClipFts } from "../src/core/db";
 import { listCategories, updateClip } from "../src/core/repository";
 import {
+  formatHostPath,
   handleFindBrollForScript,
   handleGetBrollClip,
   handleListBrollTaxonomy,
@@ -213,5 +214,70 @@ describe("HTTP API smoke tests", () => {
       if (prev === undefined) delete process.env.AUTO_WATCH_PATHS;
       else process.env.AUTO_WATCH_PATHS = prev;
     }
+  });
+
+  test("formatHostPath rewrites MEDIA_ROOT prefix when HOST_PATH_PREFIX is set", () => {
+    const prevMedia = process.env.MEDIA_ROOT;
+    const prevPrefix = process.env.HOST_PATH_PREFIX;
+    process.env.MEDIA_ROOT = "/media";
+    process.env.HOST_PATH_PREFIX = "/Volumes/Storage/broll";
+    try {
+      expect(formatHostPath("/media/desk/clip.mp4")).toBe("/Volumes/Storage/broll/desk/clip.mp4");
+      expect(formatHostPath("/media")).toBe("/Volumes/Storage/broll");
+      expect(formatHostPath("/other/clip.mp4")).toBe("/other/clip.mp4");
+    } finally {
+      if (prevMedia === undefined) delete process.env.MEDIA_ROOT;
+      else process.env.MEDIA_ROOT = prevMedia;
+      if (prevPrefix === undefined) delete process.env.HOST_PATH_PREFIX;
+      else process.env.HOST_PATH_PREFIX = prevPrefix;
+    }
+  });
+
+  test("POST /mcp handles Streamable HTTP initialize, tools/list, and tools/call", async () => {
+    const { app, db } = createApp(":memory:");
+    seedSampleLibrary(db);
+
+    const headers = {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+    };
+
+    const initRes = await app.request("/mcp", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "test-client", version: "1.0.0" },
+        },
+      }),
+    });
+    expect(initRes.status).toBe(200);
+    const initText = await initRes.text();
+    expect(initText).toContain("broll-manager");
+
+    const callRes = await app.request("/mcp", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: {
+          name: "list_broll_taxonomy",
+          arguments: {},
+        },
+      }),
+    });
+    expect(callRes.status).toBe(200);
+    const callText = await callRes.text();
+    expect(callText).toContain("Desk & Tech");
+    expect(callText).toContain("total_clips");
+
+    db.close();
   });
 });

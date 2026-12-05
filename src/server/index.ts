@@ -5,6 +5,8 @@ import { Readable } from "node:stream";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { serveStatic } from "hono/bun";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { createMcpServer } from "../mcp/server";
 import { describeClipWithAi, isAiConfigured } from "../core/ai";
 import { getDefaultDbPath, getProxiesDir, getThumbsDir, openDatabase, PROJECT_ROOT } from "../core/db";
 import { ensureBrowserPlayableFile } from "../core/media";
@@ -530,6 +532,17 @@ export function createApp(dbPath?: string) {
   // --- Tags ---
   app.get("/api/tags", (c) => {
     return c.json(listTags(db));
+  });
+
+  // --- Remote MCP (Streamable HTTP) ---
+  app.use("/mcp", cors());
+  app.all("/mcp", async (c) => {
+    const { server } = createMcpServer(db);
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+    });
+    await server.connect(transport);
+    return transport.handleRequest(c.req.raw);
   });
 
   // --- Static Frontend (Production) ---

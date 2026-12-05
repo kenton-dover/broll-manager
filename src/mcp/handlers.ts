@@ -115,6 +115,17 @@ function formatResolution(width: number | null, height: number | null): string |
   return `${width}x${height}`;
 }
 
+export function formatHostPath(filePath: string): string {
+  const mediaRoot = process.env.MEDIA_ROOT?.trim().replace(/\/+$/, "");
+  const hostPathPrefix = process.env.HOST_PATH_PREFIX?.trim().replace(/\/+$/, "");
+  if (!mediaRoot || !hostPathPrefix) return filePath;
+  if (filePath === mediaRoot) return hostPathPrefix;
+  if (filePath.startsWith(`${mediaRoot}/`)) {
+    return `${hostPathPrefix}${filePath.slice(mediaRoot.length)}`;
+  }
+  return filePath;
+}
+
 export function formatClipSummary(clip: Clip): McpClipSummary {
   return {
     id: clip.id,
@@ -130,7 +141,7 @@ export function formatClipSummary(clip: Clip): McpClipSummary {
     fps: clip.fps,
     rating: clip.rating,
     is_available: clip.is_available,
-    file_path: clip.file_path,
+    file_path: formatHostPath(clip.file_path),
   };
 }
 

@@ -79,7 +79,18 @@ cp .env.example .env
 
 Add this entry to `~/.gemini/config/mcp_config.json` so Antigravity can search your b-roll from any project.
 
-**Running locally (or sharing the `./data` bind mount from Docker):**
+**Connecting to a Docker / Portainer deployment (Streamable HTTP):**
+```json
+{
+  "mcpServers": {
+    "broll-manager": {
+      "serverUrl": "http://<your-server-ip>:3847/mcp"
+    }
+  }
+}
+```
+
+**Or running locally via stdio:**
 ```json
 {
   "mcpServers": {
