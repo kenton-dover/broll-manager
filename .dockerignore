@@ -1,0 +1,12 @@
+node_modules
+web/node_modules
+web/dist
+data
+media
+thumbs
+proxies
+.env
+.git
+.DS_Store
+*.log
+:memory:*

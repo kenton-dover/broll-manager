@@ -1,0 +1,23 @@
+# Override file for mounting a network Samba (SMB/CIFS) share as the /media filestore.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.smb.yml up -d
+#
+# Or set in .env so plain `docker compose up -d` uses it automatically:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.smb.yml
+
+services:
+  broll-manager:
+    volumes: !override
+      # Keep SQLite DB, thumbnails, and playback proxies on fast local storage
+      - ${DATA_LOCAL_PATH:-./data}:/app/data
+      # Mount the Samba share read-only at /media
+      - broll-smb:/media:ro
+
+volumes:
+  broll-smb:
+    driver: local
+    driver_opts:
+      type: cifs
+      o: "username=${SMB_USER:-guest},password=${SMB_PASS:-},vers=${SMB_VERSION:-3.0},ro,iocharset=utf8,noserverino"
+      device: "//${SMB_HOST}/${SMB_SHARE}"

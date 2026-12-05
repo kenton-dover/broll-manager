@@ -1,0 +1,31 @@
+services:
+  broll-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: broll-manager:local
+    container_name: broll-manager
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3847}:3847"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3847
+      BROLL_DB_PATH: /app/data/broll.db
+      MEDIA_ROOT: /media
+      AUTO_WATCH_PATHS: ${AUTO_WATCH_PATHS:-/media}
+      HOST_PATH_PREFIX: ${HOST_PATH_PREFIX:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+    volumes:
+      # SQLite DB, thumbnails, and playback proxies stay on fast local storage (never on SMB)
+      - ${DATA_LOCAL_PATH:-./data}:/app/data
+      # Local footage folder (read-only). For a Samba share, use docker-compose.smb.yml
+      - ${MEDIA_LOCAL_PATH:-./media}:/media:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3847/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
